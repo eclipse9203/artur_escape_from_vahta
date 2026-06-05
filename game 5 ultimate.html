@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Артур: Побег с вахты — финальная</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; }
+        body {
+            margin: 0; padding: 0; background: #020205;
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; font-family: 'Courier New', monospace;
+            overflow: hidden;
+        }
+        #tv-container {
+            position: relative; width: 800px; height: 480px;
+            border: 18px solid #1c1c1f; border-radius: 30px;
+            box-shadow: inset 0 0 25px #000, 0 25px 60px rgba(0,0,0,0.95);
+            background: #000; overflow: hidden;
+        }
+        #crt-screen {
+            position: relative; width: 100%; height: 100%;
+            display: flex; flex-direction: column;
+        }
+        #crt-screen::after {
+            content: " "; display: block; position: absolute; top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18,16,16,0) 50%, rgba(0,0,0,0.25) 50%),
+                        linear-gradient(90deg, rgba(255,0,0,0.03), rgba(0,255,0,0.01), rgba(0,0,255,0.03));
+            z-index: 10; background-size: 100% 4px, 6px 100%; pointer-events: none;
+            opacity: 0.85;
+        }
+        #ui-layer {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 24px; background: #06060c; 
+            border-bottom: 4px solid #ff0055; font-weight: bold; font-size: 16px;
+            color: #00ffcc; text-shadow: 0 0 5px #00ffcc; z-index: 5;
+        }
+        canvas {
+            display: block; background: #000;
+            image-rendering: crisp-edges; image-rendering: pixelated;
+            width: 100%; height: calc(100% - 48px);
+        }
+        .screen {
+            position: absolute; top: 48px; left: 0; width: 100%; height: calc(100% - 48px);
+            background: rgba(3,3,6,0.97); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; text-align: center;
+            padding: 30px; z-index: 20; backdrop-filter: blur(4px);
+        }
+        h1 {
+            color: #ff0055; margin: 0 0 15px; font-size: 28px;
+            text-shadow: 0 0 12px #ff0055; font-weight: 900;
+        }
+        p {
+            font-size: 13px; color: #a4b0d9; max-width: 85%; margin-bottom: 25px;
+            line-height: 1.6;
+        }
+        button {
+            background: #ff0055; color: #fff; border: 4px solid #fff;
+            padding: 12px 35px; font-size: 16px; font-weight: bold;
+            font-family: 'Courier New', monospace; cursor: pointer;
+            box-shadow: 0 0 20px #ff0055; text-transform: uppercase;
+            transition: 0.1s;
+        }
+        button:hover { background: #00ffcc; color: #000; box-shadow: 0 0 20px #00ffcc; border-color: #000; }
+        .score-val { color: #ffff00; text-shadow: 0 0 5px #ffff00; }
+    </style>
+</head>
+<body>
+<div id="tv-container">
+    <div id="crt-screen">
+        <div id="ui-layer">
+            <div>📍 <span id="ui-name">СЕВЕРНАЯ ВАХТА</span></div>
+            <div>❤️ <span id="ui-hp">7</span></div>
+            <div>🥃 <span id="ui-score" class="score-val">0</span></div>
+            <div>⚡ <span id="ui-speed">0</span></div>
+        </div>
+        <canvas id="gameCanvas" width="764" height="380"></canvas>
+
+        <div id="scr-start" class="screen">
+            <h1>АРТУР: ПОБЕГ С ВАХТЫ</h1>
+            <p>❄️ СЕВЕРНАЯ ВАХТА — ПОБЕГ В ОРЕНБУРГ ❄️<br>
+            Артур заебался на севере. Надо собрать вещи, поговорить с начальником, найти пацанов, добыть вискарь и успеть на мясо.<br>
+            Найди ЗОЛОТУЮ БУТЫЛКУ в магазине — откроется секретный уровень с бонусами!<br>
+            Управление: [←]/[A] и [→]/[D] — движение, [ПРОБЕЛ] — прыжок, [ENTER] — продолжить.</p>
+            <button onclick="game.start()">НАЧАТЬ ПОБЕГ</button>
+        </div>
+        <div id="scr-next" class="screen" style="display:none;">
+            <h1 style="color:#00ffcc">УРОВЕНЬ ПРОЙДЕН</h1>
+            <p id="next-story"></p>
+            <button onclick="game.nextLevel()">ПРОДОЛЖИТЬ</button>
+        </div>
+        <div id="scr-secret" class="screen" style="display:none;">
+            <h1 style="color:#ffaa00">✨ СЕКРЕТНЫЙ УРОВЕНЬ ✨</h1>
+            <p>Ты нашёл золотую бутылку! Бонусная комната.<br>Собери сердечки (+❤️) и молнии (+⚡ скорость). Выход — справа (зелёная зона).</p>
+            <button onclick="game.enterSecret()">ВХОД</button>
+        </div>
+        <div id="scr-over" class="screen" style="display:none;">
+            <h1 style="color:#ff0033">GAME OVER</h1>
+            <p>Артур выбился из сил. Попробуем ещё раз?</p>
+            <button onclick="game.start()">ЗАНОВО</button>
+        </div>
+        <div id="scr-win" class="screen" style="display:none;">
+            <h1 style="color:#00ffcc">ПОБЕДА! 🍖</h1>
+            <p>Вискарь на столе, Андрей и Серёга переворачивают сочные куски. Артур — легенда Оренбурга!</p>
+            <button onclick="game.start()">СЫГРАТЬ СНОВА</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ---------- АУДИО ----------
+        let audioCtx = null;
+        let musicInterval = null;
+        let musicStep = 0;
+        let isPaused = false;
+        let currentMusicName = "";
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playTone(freq, type, duration, volume = 0.08, slideTo = 0) {
+            if (!audioCtx || isPaused) return;
+            try {
+                let osc = audioCtx.createOscillator();
+                let gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                if (slideTo > 0) osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + duration);
+                gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch(e) {}
+        }
+
+        function stopMusic() { 
+            if (musicInterval) { clearInterval(musicInterval); musicInterval = null; } 
+        }
+
+        function playMusicForLevel(lvlName) {
+            if (currentMusicName === lvlName && musicInterval) return;
+            currentMusicName = lvlName;
+            stopMusic();
+            if (isPaused) return;
+            musicStep = 0;
+            let bass = [], melody = [], tempo = 170;
+            if (lvlName.includes("ВАХТА")) { bass = [82,82,98,82,110,98,82,73]; melody = [329,392,440,0,392,329,0,0]; tempo = 160; }
+            else if (lvlName.includes("ТЦ")) { bass = [110,110,130,110,146,146,130,165]; melody = [440,0,523,587,0,659,587,0]; tempo = 180; }
+            else if (lvlName.includes("КРАСНОЕ")) { bass = [82,82,98,82,110,98,82,73]; melody = [329,392,440,0,392,329,0,0]; tempo = 160; }
+            else if (lvlName.includes("ПАРК")) { bass = [146,165,196,165,220,196,165,146]; melody = [587,659,784,0,880,784,659,587]; tempo = 150; }
+            else if (lvlName.includes("ДОМ")) { bass = [130,130,165,130,196,196,165,220]; melody = [523,659,784,1046,0,784,659,523]; tempo = 170; }
+            else { bass = [100,100,120,100,130,120,100,80]; melody = [440,440,523,523,587,587,523,440]; tempo = 160; }
+            musicInterval = setInterval(() => {
+                if (game.state !== 'PLAYING' || isPaused) return;
+                let b = bass[musicStep % bass.length];
+                let m = melody[musicStep % melody.length];
+                if (musicStep % 2 === 0) playTone(b, 'triangle', 0.35, 0.1);
+                if (m > 0 && musicStep % 3 !== 1) playTone(m, 'square', 0.22, 0.03);
+                musicStep++;
+            }, tempo);
+        }
+
+        function playSFX(type) {
+            if (!audioCtx || isPaused) return;
+            if (type === 'jump') playTone(130, 'square', 0.28, 0.05, 300);
+            else if (type === 'coin') {
+                playTone(880, 'sine', 0.07, 0.07);
+                setTimeout(() => playTone(1200, 'sine', 0.15, 0.05), 45);
+            } else if (type === 'hit') playTone(110, 'sawtooth', 0.4, 0.12, 35);
+            else if (type === 'clear') [523,659,784,1046].forEach((n,i)=>setTimeout(()=>playTone(n,'square',0.25,0.05),i*80));
+        }
+
+        // ---------- ОБЩИЕ ПАРАМЕТРЫ ----------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const W = 764, H = 380;
+
+        let game = {
+            currentWorld: 0,   // 0-Вахта,1-ТЦ,2-Магазин,3-Парк,4-Дом
+            score: 0, lives: 7, speedBonus: 0, // увеличенные жизни
+            state: 'MENU', cameraX: 0, animFrame: 0,
+            goldenFound: false
+        };
+
+        let player = { x: 100, y: 100, w: 24, h: 24, vx: 0, vy: 0, targetVx: 0, speed: 2.4, grounded: false, dir: 'right', invuln: 0 };
+        let keys = { Left: false, Right: false, Up: false, Down: false, Jump: false };
+
+        let currentMode = 'topdown';
+        let map = { name: '', walls: [], items: [], npcs: [], exitZone: null, platforms: [], hazards: [], particles: [] };
+
+        // ---------- КВАДРАТНЫЕ УРОВНИ С ЯРКИМИ ФОНАМИ ----------
+        const topdownLevels = {
+            0: { 
+                name: "СЕВЕРНАЯ ВАХТА",
+                walls: [
+                    {x:150, y:110, w:120, h:35},{x:380, y:260, w:90, h:32},{x:600, y:170, w:100, h:32},
+                    {x:800, y:440, w:110, h:32},{x:50, y:60, w:100, h:200},{x:980, y:500, w:90, h:140},
+                    {x:450, y:580, w:200, h:30},{x:850, y:90, w:80, h:32},{x:300, y:640, w:240, h:28},
+                    {x:40, y:430, w:80, h:130},{x:1050, y:230, w:70, h:110}
+                ],
+                items: [
+                    {x:180,y:200,w:18,h:18,collected:false},{x:350,y:240,w:18,h:18,collected:false},
+                    {x:520,y:180,w:18,h:18,collected:false},{x:680,y:300,w:18,h:18,collected:false},
+                    {x:820,y:230,w:18,h:18,collected:false},{x:950,y:280,w:18,h:18,collected:false},
+                    {x:600,y:550,w:18,h:18,collected:false},{x:430,y:460,w:18,h:18,collected:false},
+                    {x:280,y:540,w:18,h:18,collected:false}
+                ],
+                npcs: [{x:580, y:490, w:50, h:50, type:'chief', story:"Начальник: «Артур, ты отработал своё. Собирайся и вали в Оренбург. Там тебя ждут пацаны и мясо!»"}],
+                exitZone: {x:W-120, y:50, w:60, h:70},
+                startX: 80, startY: 500,
+                preText: "❄️ Лютый холод пробирает до костей. Надо собрать все вещи и найти начальника, чтобы он отпустил.",
+                bgGradient: ["#6e8b9c", "#4a5b66"],
+                bgPattern: "snow"
+            },
+            2: { 
+                name: "КРАСНОЕ & БЕЛОЕ",
+                walls: [
+                    {x:140, y:130, w:65, h:230},{x:300, y:400, w:75, h:160},{x:440, y:85, w:70, h:250},
+                    {x:620, y:330, w:70, h:180},{x:790, y:150, w:65, h:220},{x:940, y:480, w:70, h:150},
+                    {x:200, y:600, w:240, h:30},{x:730, y:630, w:210, h:30},{x:510, y:530, w:90, h:30}
+                ],
+                items: [
+                    {x:190,y:200,w:18,h:18,collected:false},{x:340,y:240,w:18,h:18,collected:false},
+                    {x:520,y:180,w:18,h:18,collected:false},{x:650,y:300,w:18,h:18,collected:false},
+                    {x:810,y:230,w:18,h:18,collected:false},{x:960,y:280,w:18,h:18,collected:false},
+                    {x:590,y:550,w:18,h:18,collected:false},{x:420,y:460,w:18,h:18,collected:false},
+                    {x:280,y:540,w:18,h:18,collected:false}
+                ],
+                npcs: [],
+                exitZone: {x:W-115, y:320, w:60, h:70},
+                startX: 65, startY: 400,
+                preText: "🍾 Ты в «Красном & Белом». Нужно собрать весь вискарь. Где-то здесь спрятана золотая бутылка...",
+                bgGradient: ["#b12a3a", "#8b1a2a"],
+                bgPattern: "stripes"
+            },
+            4: { 
+                name: "ДОМ АНДРЕЯ",
+                walls: [
+                    {x:290, y:140, w:130, h:240},{x:780, y:410, w:105, h:170},
+                    {x:920, y:90, w:95, h:230},{x:50, y:60, w:135, h:95},{x:550, y:600, w:200, h:30}
+                ],
+                items: [
+                    {x:180,y:270,w:18,h:18,collected:false},{x:420,y:270,w:18,h:18,collected:false},
+                    {x:700,y:180,w:18,h:18,collected:false},{x:1100,y:110,w:18,h:18,collected:false},
+                    {x:1550,y:190,w:18,h:18,collected:false},{x:2100,y:130,w:18,h:18,collected:false},
+                    {x:2550,y:200,w:18,h:18,collected:false},{x:3150,y:140,w:18,h:18,collected:false},
+                    {x:3800,y:200,w:18,h:18,collected:false}
+                ],
+                npcs: [{x:550, y:450, w:50, h:50, type:'final', story:"Андрей: «Артур, мясо готово! Серега, наливай! Ты настоящий герой!»"}],
+                exitZone: {x:W/2-60, y:H-180, w:120, h:90},
+                startX: 90, startY: H-90,
+                preText: "🏁 Финальная точка! Андрей и Серёга уже ждут с мясом. Последний рывок!",
+                bgGradient: ["#eac085", "#c9a06b"],
+                bgPattern: "wood"
+            }
+        };
+
+        // ---------- ПЛАТФОРМЕРНЫЕ УРОВНИ ----------
+        const platformLevels = {
+            1: { 
+                name: "ТЦ ВОСХОД",
+                len: 3800,
+                platforms: [
+                    {x:0,y:320,w:600,h:60}, {x:700,y:280,w:350,h:100}, {x:1150,y:220,w:400,h:160}, 
+                    {x:1650,y:280,w:450,h:100}, {x:2250,y:230,w:400,h:150}, {x:2800,y:290,w:450,h:90}, 
+                    {x:3400,y:250,w:600,h:130}
+                ],
+                hazards: [
+                    {x:400,y:298,w:24,h:22,type:'fire'}, {x:900,y:258,w:24,h:22,type:'fire'}, 
+                    {x:1350,y:198,w:24,h:22,type:'fire'}, {x:1900,y:258,w:24,h:22,type:'fire'},
+                    {x:2500,y:208,w:24,h:22,type:'fire'}, {x:3050,y:268,w:24,h:22,type:'fire'}
+                ],
+                items: [
+                    {x:250,y:270,w:14,h:22,collected:false}, {x:550,y:270,w:14,h:22,collected:false},
+                    {x:920,y:190,w:14,h:22,collected:false}, {x:1350,y:130,w:14,h:22,collected:false},
+                    {x:1900,y:210,w:14,h:22,collected:false}, {x:2500,y:140,w:14,h:22,collected:false},
+                    {x:3050,y:210,w:14,h:22,collected:false}, {x:3700,y:170,w:14,h:22,collected:false}
+                ],
+                startX: 80, startY: 260,
+                story: "🏬 Ты в ТЦ «Восход». Пацаны уже заждались, но сначала надо раздобыть вискарь. Впереди опасные огненные ловушки!",
+                bgColor: "#1a1a2e"
+            },
+            3: { 
+                name: "ПАРК ТОПОЛЯ",
+                len: 4200,
+                platforms: [
+                    {x:0,y:320,w:550,h:60}, {x:650,y:270,w:300,h:110}, {x:1050,y:210,w:350,h:170}, 
+                    {x:1500,y:270,w:400,h:110}, {x:2050,y:200,w:350,h:180}, {x:2550,y:280,w:450,h:100},
+                    {x:3150,y:220,w:350,h:160}, {x:3650,y:290,w:800,h:90}
+                ],
+                hazards: [
+                    {x:300,y:180,w:32,h:32,type:'saw',sy:160,ey:250,dir:1,speed:1.4},
+                    {x:750,y:140,w:32,h:32,type:'saw',sy:120,ey:210,dir:-1,speed:1.5},
+                    {x:1150,y:100,w:32,h:32,type:'saw',sy:80,ey:170,dir:1,speed:1.3},
+                    {x:1650,y:140,w:32,h:32,type:'saw',sy:120,ey:230,dir:-1,speed:1.6},
+                    {x:2200,y:90,w:32,h:32,type:'saw',sy:70,ey:160,dir:1,speed:1.4},
+                    {x:2700,y:150,w:32,h:32,type:'saw',sy:130,ey:240,dir:-1,speed:1.5},
+                    {x:3300,y:100,w:32,h:32,type:'saw',sy:80,ey:180,dir:1,speed:1.3}
+                ],
+                items: [
+                    {x:150,y:270,w:14,h:22,collected:false}, {x:400,y:270,w:14,h:22,collected:false},
+                    {x:700,y:190,w:14,h:22,collected:false}, {x:1100,y:120,w:14,h:22,collected:false},
+                    {x:1550,y:180,w:14,h:22,collected:false}, {x:2100,y:110,w:14,h:22,collected:false},
+                    {x:2600,y:190,w:14,h:22,collected:false}, {x:3150,y:130,w:14,h:22,collected:false},
+                    {x:3700,y:210,w:14,h:22,collected:false}
+                ],
+                startX: 60, startY: 260,
+                story: "🎡 Парк аттракционов кишит опасными пилами! Но где-то здесь есть колесо обозрения — отличное место, чтобы выпить вискарь.",
+                bgColor: "#1a2e1a"
+            }
+        };
+
+        // ---------- ФУНКЦИИ ----------
+        function loadTopdownLevel(worldId) {
+            const cfg = topdownLevels[worldId];
+            if (!cfg) return false;
+            currentMode = 'topdown';
+            map.name = cfg.name;
+            map.walls = cfg.walls;
+            map.items = cfg.items.map(i => ({...i, collected: i.collected || false}));
+            map.npcs = cfg.npcs.map(n => ({...n, triggered: false}));
+            map.exitZone = cfg.exitZone;
+            map.bgGradient = cfg.bgGradient;
+            map.bgPattern = cfg.bgPattern;
+            player.x = cfg.startX; player.y = cfg.startY;
+            player.w = 24; player.h = 24;
+            player.vx = 0; player.vy = 0;
+            player.grounded = true;
+            player.invuln = 0;
+            game.cameraX = 0;
+            if (worldId === 2 && !game.goldenFound) {
+                map.items.push({x:720, y:160, w:22, h:22, collected: false, golden: true});
+            }
+            updateUI();
+            playMusicForLevel(map.name);
+            if (cfg.preText) showModal("📜", cfg.preText, null);
+            return true;
+        }
+
+        function loadPlatformLevel(levelId) {
+            const cfg = platformLevels[levelId];
+            if (!cfg) return false;
+            currentMode = 'platformer';
+            map.name = cfg.name;
+            map.length = cfg.len;
+            map.platforms = cfg.platforms;
+            map.hazards = cfg.hazards.map(h => ({...h}));
+            map.items = cfg.items.map(i => ({...i, collected: false}));
+            map.bgColor = cfg.bgColor;
+            player.x = cfg.startX; player.y = cfg.startY;
+            player.w = 22; player.h = 36;
+            player.vx = 0; player.vy = 0;
+            player.grounded = false;
+            player.invuln = 0;
+            game.cameraX = 0;
+            updateUI();
+            playMusicForLevel(map.name);
+            showModal("🏢", cfg.story, null);
+            return true;
+        }
+
+        function updateUI() {
+            document.getElementById('ui-name').innerText = map.name;
+            document.getElementById('ui-score').innerText = game.score;
+            document.getElementById('ui-hp').innerText = game.lives;
+            document.getElementById('ui-speed').innerText = game.speedBonus;
+        }
+
+        function spawnParticles(x, y, colors) {
+            for (let i=0;i<8;i++) {
+                if (!map.particles) map.particles = [];
+                map.particles.push({
+                    x: x, y: y, vx: (Math.random()-0.5)*2.5, vy: (Math.random()-0.5)*2.5 - 1,
+                    size: Math.random()>0.5?3:5, color: colors[Math.floor(Math.random()*colors.length)], life: 20
+                });
+            }
+        }
+
+        function findNearestPlatform() {
+            let nearest = map.platforms[0];
+            let minDist = Math.abs(player.x - nearest.x);
+            for (let plat of map.platforms) {
+                let dist = Math.abs(player.x - plat.x);
+                if (dist < minDist) {
+                    minDist = dist;
+                    nearest = plat;
+                }
+            }
+            return nearest;
+        }
+
+        function applyDamage() {
+            if (player.invuln > 0) return;
+            if (game.lives <= 0) return;
+            game.lives--;
+            updateUI();
+            playSFX('hit');
+            spawnParticles(player.x+player.w/2, player.y+player.h/2, ['#ff0055','#ffffff','#ffcc00']);
+            if (game.lives <= 0) {
+                game.state = 'GAMEOVER';
+                document.getElementById('scr-over').style.display = 'flex';
+                stopMusic();
+                isPaused = true;
+                return;
+            }
+            player.invuln = 40;
+            if (currentMode === 'topdown') {
+                let startCfg = topdownLevels[game.currentWorld];
+                if (startCfg) {
+                    player.x = startCfg.startX;
+                    player.y = startCfg.startY;
+                } else {
+                    player.x = 80; player.y = 260;
+                }
+            } else {
+                let plat = findNearestPlatform();
+                player.x = plat.x + 40;
+                player.y = plat.y - player.h;
+                player.vy = 0;
+                player.vx = 0;
+            }
+        }
+
+        function showModal(title, text, onClose) {
+            isPaused = true;
+            game.state = 'DIALOG';
+            stopMusic();
+            const div = document.createElement('div');
+            div.className = 'screen';
+            div.style.background = 'rgba(0,0,0,0.95)';
+            div.style.zIndex = '25';
+            div.innerHTML = `
+                <div style="background:#0f0e1a; border:4px solid #ffaa00; border-radius:30px; padding:25px; max-width:450px;">
+                    <h2 style="color:#ffaa00">${title}</h2>
+                    <p style="color:#fff; font-size:14px;">${text}</p>
+                    <button id="modalOkBtn" style="margin-top:15px;">⏎ ПРОДОЛЖИТЬ (ENTER)</button>
+                </div>
+            `;
+            document.body.appendChild(div);
+            const close = () => {
+                document.body.removeChild(div);
+                isPaused = false;
+                game.state = 'PLAYING';
+                playMusicForLevel(map.name);
+                if (onClose) onClose();
+            };
+            document.getElementById('modalOkBtn').onclick = close;
+            window.addEventListener('keydown', function onEnter(e) {
+                if (e.key === 'Enter') {
+                    window.removeEventListener('keydown', onEnter);
+                    close();
+                }
+            });
+        }
+
+        // ----- ОБНОВЛЕНИЯ -----
+        function updateTopdown() {
+            if (player.invuln > 0) player.invuln--;
+            let speed = player.speed + game.speedBonus * 0.3;
+            let dx = 0, dy = 0;
+            if (keys.Left) dx = -speed;
+            if (keys.Right) dx = speed;
+            if (keys.Up) dy = -speed;
+            if (keys.Down) dy = speed;
+            if (dx !== 0 || dy !== 0) {
+                let len = Math.hypot(dx, dy);
+                dx /= len; dy /= len;
+                player.x += dx * speed;
+                player.y += dy * speed;
+                for (let w of map.walls) {
+                    if (player.x < w.x + w.w && player.x + player.w > w.x && player.y < w.y + w.h && player.y + player.h > w.y) {
+                        if (dx > 0) player.x = w.x - player.w;
+                        if (dx < 0) player.x = w.x + w.w;
+                        if (dy > 0) player.y = w.y - player.h;
+                        if (dy < 0) player.y = w.y + w.h;
+                    }
+                }
+            }
+            player.x = Math.min(Math.max(player.x, 20), W - player.w - 20);
+            player.y = Math.min(Math.max(player.y, 20), H - player.h - 20);
+
+            for (let it of map.items) {
+                if (!it.collected && player.x < it.x + it.w && player.x + player.w > it.x && player.y < it.y + it.h && player.y + player.h > it.y) {
+                    it.collected = true;
+                    if (it.golden) {
+                        game.goldenFound = true;
+                        game.state = 'SECRET';
+                        document.getElementById('scr-secret').style.display = 'flex';
+                        isPaused = true;
+                        stopMusic();
+                        return;
+                    } else {
+                        game.score++;
+                        updateUI();
+                        playSFX('coin');
+                        spawnParticles(it.x+it.w/2, it.y+it.h/2, ['#ffff00','#ffffff','#ff8800']);
+                        if (game.currentWorld === 0 && map.items.every(i => i.collected)) {
+                            showModal("🎒", "Все вещи собраны! Теперь иди к начальнику.", null);
+                        }
+                    }
+                }
+            }
+
+            for (let npc of map.npcs) {
+                if (!npc.triggered && player.x < npc.x + npc.w && player.x + player.w > npc.x && player.y < npc.y + npc.h && player.y + player.h > npc.y) {
+                    npc.triggered = true;
+                    let title = npc.type === 'chief' ? "👨‍✈️ НАЧАЛЬНИК ВАХТЫ" : (npc.type === 'final' ? "🏠 АНДРЕЙ И СЕРЁГА" : "🤝 ВСТРЕЧА");
+                    showModal(title, npc.story, null);
+                    break;
+                }
+            }
+
+            let exit = map.exitZone;
+            if (exit && player.x < exit.x + exit.w && player.x + player.w > exit.x && player.y < exit.y + exit.h && player.y + player.h > exit.y) {
+                playSFX('clear');
+                if (game.currentWorld === 4) {
+                    game.state = 'WIN';
+                    document.getElementById('scr-win').style.display = 'flex';
+                    stopMusic();
+                    isPaused = true;
+                } else {
+                    let story = "";
+                    if (game.currentWorld === 0) story = "Ты собрал вещи и поговорил с начальником. Путь в Оренбург открыт!";
+                    else if (game.currentWorld === 2) story = "Все бутылки собраны! Если нашёл золотую — секретный уровень ждёт.";
+                    document.getElementById('next-story').innerText = story;
+                    game.state = 'NEXT_SCREEN';
+                    document.getElementById('scr-next').style.display = 'flex';
+                    stopMusic();
+                    isPaused = true;
+                }
+            }
+        }
+
+        function updatePlatformer() {
+            if (player.invuln > 0) player.invuln--;
+            game.animFrame = (game.animFrame || 0) + 1;
+            let speed = player.speed + game.speedBonus * 0.3;
+            if (keys.Left) { player.targetVx = -speed; player.dir = 'left'; }
+            else if (keys.Right) { player.targetVx = speed; player.dir = 'right'; }
+            else player.targetVx = 0;
+            player.vx += (player.targetVx - player.vx) * 0.12;
+            if (Math.abs(player.vx) < 0.02) player.vx = 0;
+            if (keys.Jump && player.grounded && player.invuln === 0) { player.vy = -9.8; player.grounded = false; playSFX('jump'); }
+            player.vy += 0.3;
+            player.x += player.vx;
+            player.y += player.vy;
+
+            if (player.y > H + 50) { applyDamage(); return; }
+            player.grounded = false;
+            let pBox = { x: player.x, y: player.y, w: player.w, h: player.h };
+            for (let plat of map.platforms) {
+                if (pBox.x < plat.x + plat.w && pBox.x + pBox.w > plat.x && pBox.y < plat.y + plat.h && pBox.y + pBox.h > plat.y) {
+                    if (player.vy > 0 && (player.y+player.h - player.vy) <= plat.y+8) {
+                        player.y = plat.y - player.h; player.vy = 0; player.grounded = true;
+                    }
+                }
+            }
+            for (let h of map.hazards) {
+                if (h.type === 'saw') {
+                    h.y += h.speed * h.dir;
+                    if (h.y > h.ey || h.y < h.sy) h.dir *= -1;
+                }
+                if (player.invuln === 0 && pBox.x < h.x + h.w && pBox.x + pBox.w > h.x && pBox.y < h.y + h.h && pBox.y + pBox.h > h.y) {
+                    applyDamage(); break;
+                }
+            }
+            for (let it of map.items) {
+                if (!it.collected && pBox.x < it.x + it.w && pBox.x + pBox.w > it.x && pBox.y < it.y + it.h && pBox.y + pBox.h > it.y) {
+                    it.collected = true;
+                    game.score++;
+                    updateUI();
+                    playSFX('coin');
+                    spawnParticles(it.x+it.w/2, it.y+it.h/2, ['#ffff00','#ffffff','#ff8800']);
+                }
+            }
+            let targetCamX = player.x - W/2;
+            game.cameraX += (targetCamX - game.cameraX) * 0.05;
+            game.cameraX = Math.min(Math.max(game.cameraX, 0), map.length - W);
+            if (player.x >= map.length - 70) {
+                playSFX('clear');
+                let story = "";
+                if (game.currentWorld === 1) story = "Ты прошёл ТЦ! Пора закупаться вискарём в магазине.";
+                else if (game.currentWorld === 3) story = "Парк пройден! Остался последний рывок к дому Андрея.";
+                document.getElementById('next-story').innerText = story;
+                game.state = 'NEXT_SCREEN';
+                document.getElementById('scr-next').style.display = 'flex';
+                stopMusic();
+                isPaused = true;
+            }
+        }
+
+        // ----- ОТРИСОВКА С МЯГКИМИ ФОНАМИ -----
+        function draw() {
+            ctx.clearRect(0, 0, W, H);
+            if (currentMode === 'topdown') {
+                const cfg = topdownLevels[game.currentWorld];
+                if (cfg && cfg.bgGradient) {
+                    let grad = ctx.createLinearGradient(0, 0, 0, H);
+                    grad.addColorStop(0, cfg.bgGradient[0]);
+                    grad.addColorStop(1, cfg.bgGradient[1]);
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, W, H);
+                    // дополнительные узоры фона
+                    ctx.fillStyle = "rgba(0,0,0,0.2)";
+                    if (cfg.bgPattern === 'snow') {
+                        for (let i=0;i<50;i++) ctx.fillRect((i*50)%W, H-20, 30, 20);
+                    } else if (cfg.bgPattern === 'stripes') {
+                        for (let i=0;i<12;i++) ctx.fillRect(i*70, 0, 25, H);
+                    } else if (cfg.bgPattern === 'wood') {
+                        for (let i=0;i<8;i++) ctx.fillRect(50, 80+i*30, W-100, 10);
+                    }
+                } else {
+                    ctx.fillStyle = "#2a2a3a";
+                    ctx.fillRect(0, 0, W, H);
+                }
+                // стены и объекты
+                for (let w of map.walls) {
+                    ctx.fillStyle = "#5f452e"; ctx.fillRect(w.x, w.y, w.w, w.h);
+                    ctx.fillStyle = "#977754"; ctx.fillRect(w.x+2, w.y+2, w.w-4, w.h-4);
+                }
+                for (let it of map.items) {
+                    if (!it.collected) {
+                        if (it.golden) {
+                            ctx.fillStyle = "#ffaa00"; ctx.fillRect(it.x, it.y, it.w, it.h);
+                            ctx.fillStyle = "#ffff66"; ctx.font = "14px monospace"; ctx.fillText("★", it.x+4, it.y+16);
+                        } else {
+                            ctx.fillStyle = "#4a6e3a"; ctx.fillRect(it.x, it.y, it.w, it.h);
+                            ctx.fillStyle = "#f5c542"; ctx.font = "16px monospace"; ctx.fillText("🎒", it.x+2, it.y+16);
+                        }
+                    }
+                }
+                for (let n of map.npcs) {
+                    if (!n.triggered) {
+                        ctx.fillStyle = "rgba(255,200,60,0.7)"; ctx.fillRect(n.x, n.y, n.w, n.h);
+                        ctx.fillStyle = "#dba035"; ctx.font = "bold 14px monospace"; ctx.fillText("НАЧАЛЬНИК", n.x+4, n.y+22);
+                        ctx.fillStyle = "#5a3e2a"; ctx.fillRect(n.x+10, n.y+5, 30, 30);
+                        ctx.fillStyle = "#ffdbac"; ctx.fillRect(n.x+15, n.y+10, 20, 20);
+                        ctx.fillStyle = "#000"; ctx.fillRect(n.x+20, n.y+15, 3, 3); ctx.fillRect(n.x+27, n.y+15, 3, 3);
+                        ctx.fillStyle = "#8b5a2b"; ctx.fillRect(n.x+23, n.y+22, 4, 6);
+                    }
+                }
+                let ex = map.exitZone;
+                ctx.fillStyle = "#f5bc5c"; ctx.fillRect(ex.x, ex.y, ex.w, ex.h);
+                ctx.fillStyle = "#34220c"; ctx.font = "24px monospace"; ctx.fillText("🚪", ex.x+18, ex.y+42);
+                // Артур
+                ctx.fillStyle = "#1e3a60"; ctx.fillRect(player.x, player.y, player.w, player.h);
+                ctx.fillStyle = "#f5dbb1"; ctx.fillRect(player.x+4, player.y+4, 16, 16);
+                ctx.fillStyle = "#000"; ctx.fillRect(player.x+8, player.y+8, 3, 3); ctx.fillRect(player.x+14, player.y+8, 3, 3);
+                ctx.fillStyle = "#2d2d2d"; ctx.fillRect(player.x+6, player.y, 12, 6);
+            } 
+            else {
+                // Платформер: мягкий фон
+                ctx.fillStyle = map.bgColor || "#1a1a2e";
+                ctx.fillRect(0, 0, W, H);
+                ctx.save(); ctx.translate(-Math.floor(game.cameraX), 0);
+                for (let plat of map.platforms) {
+                    ctx.fillStyle = '#13131c'; ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+                    ctx.fillStyle = '#ff0055'; ctx.fillRect(plat.x, plat.y, plat.w, 4);
+                    ctx.fillStyle = '#0d0d14'; for(let bx=plat.x+8; bx<plat.x+plat.w; bx+=32) ctx.fillRect(bx, plat.y+18, 16, 7);
+                }
+                for (let h of map.hazards) {
+                    if (h.type === 'fire') {
+                        let f = Math.floor((Date.now()/100)%3);
+                        ctx.fillStyle = '#ff4500'; ctx.fillRect(h.x+4, h.y, 16, 22);
+                        ctx.fillStyle = '#ffaa00'; ctx.fillRect(h.x+8, h.y+6, 8, 16);
+                    } else if (h.type === 'saw') {
+                        ctx.fillStyle = '#8393a3'; ctx.fillRect(h.x+8, h.y+8, 16, 16);
+                        ctx.fillStyle = '#ffffff'; ctx.fillRect(h.x+12, h.y+4, 8, 24); ctx.fillRect(h.x+4, h.y+12, 24, 8);
+                    }
+                }
+                for (let it of map.items) {
+                    if (!it.collected) {
+                        ctx.fillStyle = '#00ffcc'; ctx.fillRect(it.x-2, it.y-2, 18, 26);
+                        ctx.fillStyle = '#b35900'; ctx.fillRect(it.x, it.y, 14, 22);
+                        ctx.fillStyle = '#ffbb00'; ctx.fillRect(it.x+3, it.y+8, 8, 10);
+                    }
+                }
+                ctx.fillStyle = "#0044ee"; ctx.fillRect(player.x, player.y, player.w, player.h);
+                ctx.fillStyle = "#ffdbac"; ctx.fillRect(player.x+4, player.y+6, 14, 14);
+                ctx.fillStyle = "#000"; ctx.fillRect(player.x+8, player.y+10, 3, 3); ctx.fillRect(player.x+12, player.y+10, 3, 3);
+                ctx.fillStyle = "#2d2d2d"; ctx.fillRect(player.x+6, player.y+2, 10, 6);
+                ctx.fillStyle = "#001a66"; ctx.fillRect(player.x+4, player.y+22, 14, 8);
+                ctx.fillStyle = "#ff0055"; ctx.fillRect(player.x+10, player.y+24, 4, 6);
+                let fX = map.length - 65;
+                ctx.fillStyle = '#00ffcc'; ctx.fillRect(fX, 200, 4, 120);
+                ctx.fillStyle = '#fff'; ctx.font = 'bold 11px monospace'; ctx.fillText("ВЫХОД", fX-12, 188);
+                ctx.restore();
+            }
+            if (map.particles) {
+                for (let p of map.particles) { ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size); p.life--; }
+                map.particles = map.particles.filter(p => p.life > 0);
+            }
+            if (player.invuln > 0 && (Math.floor(Date.now()/60)%2 === 0)) {
+                ctx.globalAlpha = 0.6;
+                ctx.fillStyle = "white";
+                ctx.fillRect(player.x, player.y, player.w, player.h);
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        // ----- СЕКРЕТНЫЙ УРОВЕНЬ (ИСПРАВЛЕННЫЙ) -----
+        function enterSecretLevel() {
+            document.getElementById('scr-secret').style.display = 'none';
+            map = {
+                name: "СЕКРЕТНАЯ КОМНАТА",
+                walls: [
+                    {x:100, y:100, w:600, h:20},
+                    {x:100, y:300, w:600, h:20},
+                    {x:100, y:100, w:20, h:220},
+                    {x:680, y:100, w:20, h:220}
+                ],
+                items: [
+                    {x:200,y:240,w:18,h:18,collected:false,type:'heart'},
+                    {x:300,y:240,w:18,h:18,collected:false,type:'heart'},
+                    {x:400,y:240,w:18,h:18,collected:false,type:'speed'},
+                    {x:500,y:240,w:18,h:18,collected:false,type:'speed'},
+                    {x:600,y:240,w:18,h:18,collected:false,type:'heart'}
+                ],
+                exitZone: {x:620, y:260, w:40, h:40},
+                npcs: [],
+                startX: 150, startY: 260,
+                bgGradient: ["#2a1a4a", "#1a0a2a"]
+            };
+            currentMode = 'topdown';
+            player.x = 150; player.y = 260; player.w = 24; player.h = 24;
+            player.invuln = 0;
+            game.state = 'PLAYING';
+            isPaused = false;
+            playMusicForLevel("SECRET");
+        }
+
+        function exitSecretAndContinue() {
+            game.goldenFound = true;
+            game.currentWorld = 3;
+            loadPlatformLevel(3);
+            game.state = 'PLAYING';
+            isPaused = false;
+        }
+
+        // ----- ГЛАВНЫЙ ЦИКЛ -----
+        let animationId = null;
+        function gameLoop() {
+            if (game.state === 'PLAYING' && !isPaused) {
+                if (currentMode === 'topdown') {
+                    updateTopdown();
+                    if (map.name === "СЕКРЕТНАЯ КОМНАТА" && player.x >= map.exitZone.x && player.x <= map.exitZone.x+map.exitZone.w && player.y >= map.exitZone.y && player.y <= map.exitZone.y+map.exitZone.h) {
+                        playSFX('clear');
+                        exitSecretAndContinue();
+                    }
+                } else {
+                    updatePlatformer();
+                }
+                draw();
+            } else {
+                draw();
+            }
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        // ----- ПУБЛИЧНЫЕ МЕТОДЫ -----
+        window.game = {
+            start: () => {
+                if (animationId) cancelAnimationFrame(animationId);
+                stopMusic();
+                initAudio();
+                game.currentWorld = 0; game.score = 0; game.lives = 7; game.speedBonus = 0; game.goldenFound = false;
+                game.state = 'PLAYING'; isPaused = false; game.animFrame = 0;
+                document.getElementById('scr-start').style.display = 'none';
+                document.getElementById('scr-over').style.display = 'none';
+                document.getElementById('scr-win').style.display = 'none';
+                document.getElementById('scr-next').style.display = 'none';
+                document.getElementById('scr-secret').style.display = 'none';
+                loadTopdownLevel(0);
+                animationId = requestAnimationFrame(gameLoop);
+            },
+            nextLevel: () => {
+                document.getElementById('scr-next').style.display = 'none';
+                game.currentWorld++;
+                if (game.currentWorld === 1) loadPlatformLevel(1);
+                else if (game.currentWorld === 2) loadTopdownLevel(2);
+                else if (game.currentWorld === 3) loadPlatformLevel(3);
+                else if (game.currentWorld === 4) loadTopdownLevel(4);
+                game.state = 'PLAYING';
+                isPaused = false;
+            },
+            enterSecret: () => {
+                enterSecretLevel();
+            }
+        };
+
+        window.addEventListener('keydown', e => {
+            initAudio();
+            let k = e.code;
+            if (k === 'ArrowLeft' || k === 'KeyA') keys.Left = true;
+            if (k === 'ArrowRight' || k === 'KeyD') keys.Right = true;
+            if (k === 'ArrowUp' || k === 'KeyW') keys.Up = true;
+            if (k === 'ArrowDown' || k === 'KeyS') keys.Down = true;
+            if (k === 'Space' || k === 'ArrowUp' || k === 'KeyW') { keys.Jump = true; e.preventDefault(); }
+            if (k === 'Enter' && (game.state === 'NEXT_SCREEN' || game.state === 'GAMEOVER' || game.state === 'WIN' || game.state === 'SECRET')) {
+                e.preventDefault();
+                if (game.state === 'NEXT_SCREEN') game.nextLevel();
+                else if (game.state === 'GAMEOVER') game.start();
+                else if (game.state === 'WIN') game.start();
+                else if (game.state === 'SECRET') game.enterSecret();
+            }
+        });
+        window.addEventListener('keyup', e => {
+            let k = e.code;
+            if (k === 'ArrowLeft' || k === 'KeyA') keys.Left = false;
+            if (k === 'ArrowRight' || k === 'KeyD') keys.Right = false;
+            if (k === 'ArrowUp' || k === 'KeyW') keys.Up = false;
+            if (k === 'ArrowDown' || k === 'KeyS') keys.Down = false;
+            if (k === 'Space' || k === 'ArrowUp' || k === 'KeyW') keys.Jump = false;
+        });
+    })();
+</script>
+</body>
+</html>
